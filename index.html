@@ -129,8 +129,6 @@ textarea.in{height:140px;padding:10px 12px;resize:vertical}
     <div class="teams" id="tp"></div>
         <label for="fT">제목 <span>(최대 40자)</span></label>
     <input class="in" id="fT" maxlength="40" placeholder="예) AABB 합니다!">
-    <label for="fN">닉네임</label>
-    <input class="in" id="fN" maxlength="20" placeholder="트위터 닉네임">
     <label for="fH">트위터(X) 아이디</label>
     <div class="at">@<input class="in" id="fH" maxlength="15" placeholder="handle" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     <label for="fB">자기소개 <span>(최대 500자)</span></label>
@@ -262,7 +260,7 @@ function render(){
     $('#more').hidden=true;return;
   }
   L.innerHTML=rows.map(p=>{const t=T[p.team]||{n:'?',c:'#888'};return `<li><button class="row" data-id="${esc(p.id)}">
-    <div class="meta"><span class="badge" style="--c:${t.c}">${t.n}</span><span>${hl(p.nick)}</span><span>@${hl(p.handle)}</span><span>· ${ago(p.bumped_at)}</span>${bumped(p)?'<span class="up">↑끌올</span>':''}</div>
+    <div class="meta"><span class="badge" style="--c:${t.c}">${t.n}</span><span>@${hl(p.handle)}</span><span>· ${ago(p.bumped_at)}</span>${bumped(p)?'<span class="up">↑끌올</span>':''}</div>
     <div class="ttl">${hl(p.title)}</div><div class="prev">${hl(p.body)}</div>
     ${(p.tags||[]).length?`<div class="tags">${p.tags.map(g=>`<span class="tg">#${hl(g)}</span>`).join('')}</div>`:''}
   </button></li>`}).join('');
@@ -295,24 +293,24 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelect
 $('#tp').addEventListener('click',e=>{const b=e.target.closest('.tp');if(b){pick=b.dataset.t;press('#tp .tp','t',pick)}});
 $('#fab').addEventListener('click',()=>{
   pick=T[board]?board:null;press('#tp .tp','t',pick);$('#werr').textContent='';
-  try{const d=JSON.parse(localStorage.getItem('ypfs-me')||'{}');if(d.nick&&!$('#fN').value)$('#fN').value=d.nick;if(d.handle&&!$('#fH').value)$('#fH').value=d.handle}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem('ypfs-me')||'{}');if(d.handle&&!$('#fH').value)$('#fH').value=d.handle}catch(e){}
   open($('#wd'));
 });
 $('#wf').addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;
-  const v={team:pick,title:$('#fT').value.trim(),nick:$('#fN').value.trim(),handle:$('#fH').value.trim().replace(/^@/,''),body:$('#fB').value.trim(),
+  const h0=$('#fH').value.trim().replace(/^@/,'');
+  const v={team:pick,title:$('#fT').value.trim(),nick:h0,handle:h0,body:$('#fB').value.trim(),
     tags:[...new Set($('#fG').value.split(/[,，#]/).map(s=>s.trim()).filter(Boolean))].slice(0,6).map(s=>s.slice(0,12))};
   const pw=$('#fP').value,err=$('#werr');
   if(!pick)return err.textContent='게시판을 선택해 주세요.';
   if(!v.title)return err.textContent='제목을 입력해 주세요.';
-  if(!v.nick)return err.textContent='닉네임을 입력해 주세요.';
   if(!/^[A-Za-z0-9_]{1,15}$/.test(v.handle))return err.textContent='트위터 아이디는 영문, 숫자, _ 로 15자까지예요.';
   if(!v.body)return err.textContent='자기소개를 입력해 주세요.';
   if(pw.length<4)return err.textContent='비밀번호를 4자 이상 입력해 주세요.';
   busy=true;$('#wgo').disabled=true;$('#wgo').textContent='등록 중…';err.textContent='';
   try{
     await api.create(v,pw);
-    try{localStorage.setItem('ypfs-me',JSON.stringify({nick:v.nick,handle:v.handle}))}catch(x){}
+    try{localStorage.setItem('ypfs-me',JSON.stringify({handle:v.handle}))}catch(x){}
     ['#fT','#fB','#fG','#fP'].forEach(s=>$(s).value='');
     close($('#wd'));
     if(board!=='all'&&board!==pick)setBoard(pick,true);else load(false);
@@ -335,7 +333,7 @@ $('#list').addEventListener('click',e=>{
   cur=rows.find(p=>String(p.id)===r.dataset.id);if(!cur)return;
   const t=T[cur.team]||{n:'?',c:'#888'};
   $('#vt').textContent=cur.title;
-  $('#vm').innerHTML=`<span class="badge" style="--c:${t.c}">${t.n}</span><span>${esc(cur.nick)}</span><span>· ${ago(cur.created_at)} 작성</span>${bumped(cur)?`<span class="up">↑${ago(cur.bumped_at)} 끌올</span>`:''}`;
+  $('#vm').innerHTML=`<span class="badge" style="--c:${t.c}">${t.n}</span><span>@${esc(cur.handle)}</span><span>· ${ago(cur.created_at)} 작성</span>${bumped(cur)?`<span class="up">↑${ago(cur.bumped_at)} 끌올</span>`:''}`;
   $('#vg').innerHTML=(cur.tags||[]).map(g=>`<span class="tg">#${esc(g)}</span>`).join('');
   $('#vb').textContent=cur.body;
   $('#vx').href='https://x.com/'+encodeURIComponent(cur.handle);
