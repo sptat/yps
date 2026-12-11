@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>야페스 트친소</title>
+<meta name="claude:search" content="야구 팬들이 트위터(X) 친구를 찾는 모바일 트친소 게시판입니다. KBO 10개 구단과 크로스오버·MLB 게시판에 자기소개 글을 올리고, 닉네임·태그·본문으로 검색할 수 있습니다. 구단 색이 바뀌는 상단 바와 목록형 게시판 화면으로 되어 있습니다.">
+<!-- ▼▼ 여기 두 줄만 바꾸세요 (Supabase > Project Settings > API) ▼▼ -->
+<script>
+window.YAPES_CONFIG={
+  SUPABASE_URL:'https://dewbpjxrvtazvasimggy.supabase.co',
+  SUPABASE_ANON_KEY:'sb_publishable_CUuJ7jlFnX7hPiRWXhphug_ZrTXN2KR'
+};
+</script>
+<!-- ▲▲ 여기까지 ▲▲ -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 직관 가는 날의 들뜬 커뮤니티, 그러나 게시판은 깔끔하게
+   IDEA: 야구장 전광판 아래 붙은 팬 게시판
+   PICTURE: 구단 색으로 바뀌는 전광판 헤더 + 목록 게시판 자체
+   COLOUR and TYPE: 잔디 녹색 바탕, 흰 게시판, 선택 구단 색 강조 / Black Han Sans + Noto Sans KR
+   LAYOUT: 한 열 모바일, 상단 구단 탭 가로 스크롤, 우하단 글쓰기 버튼 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f2,#0e1512);--card:light-dark(#fff,#17211d);--ink:light-dark(#15201b,#e8efe9);--mute:light-dark(#66736c,#93a39a);--line:light-dark(#e2e7e3,#25332c);--field:#0f3d2e;--team:#0f3d2e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #f5c400;outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hd{background:var(--team);color:#fff;transition:background .35s;position:sticky;top:0;z-index:5;box-shadow:0 2px 10px #0003}
+.hd .top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
+.logo{font-family:"Black Han Sans",sans-serif;font-size:26px;line-height:1.05;margin:0;letter-spacing:.5px}
+.logo small{display:block;font:500 12px "Noto Sans KR",sans-serif;opacity:.8;letter-spacing:0}
+.count{margin-left:auto;text-align:right;font-size:12px;opacity:.85}
+.count b{display:block;font-family:"Black Han Sans",sans-serif;font-size:24px;font-weight:400;line-height:1}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 12px 12px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:1.5px solid #ffffff55;background:#ffffff14;color:#fff;border-radius:999px;padding:0 14px;height:38px;font-weight:700;font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tab i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #fff}
+.tab[aria-selected=true]{background:#fff;color:#15201b;border-color:#fff}
+.sb{display:flex;gap:8px;padding:0 12px 12px}
+.sb input{flex:1;height:44px;border-radius:10px;border:0;padding:0 14px;font-size:16px;background:#fff;color:#15201b}
+.sb button{height:44px;padding:0 12px;border-radius:10px;border:1.5px solid #ffffff66;background:transparent;color:#fff;font-size:14px;white-space:nowrap}
+</style>
+<header class="hd" id="hd">
+  <div class="wrap">
+    <div class="top">
+      <h1 class="logo">야페스 트친소<small id="sub">전체 게시판</small></h1>
+      <div class="count"><b id="cnt">0</b>개의 글</div>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="구단 게시판"></nav>
+    <form class="sb" id="sf" role="search">
+      <input id="q" type="search" placeholder="씨피명, 제목, 내용 검색" autocomplete="off" aria-label="검색어">
+      <button type="button" id="clr" hidden>지우기</button>
+    </form>
+  </div>
+</header>
+
+<style>
+.bar{display:flex;align-items:center;justify-content:space-between;margin:12px 12px 0;font-size:13px;color:var(--mute)}
+.bar>button{margin-left:auto;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px}
+.up{font-size:12px;font-weight:700;color:var(--team)}
+.note{margin:12px 12px 0;padding:10px 14px;border-radius:10px;background:light-dark(#fff6d6,#3a3112);color:light-dark(#5a4600,#f3dc8a);font-size:14px}
+.list{list-style:none;margin:12px;padding:0;background:var(--card);border-radius:14px;border:1px solid var(--line);overflow:hidden}
+.row{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:14px 16px;min-height:44px}
+.list li:last-child .row{border-bottom:0}
+.row:active{background:light-dark(#f0f3f1,#1d2a24)}
+.meta{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.badge{color:#fff;background:var(--c);font-weight:700;font-size:12px;border-radius:5px;padding:1px 7px}
+.ttl{font-weight:700;font-size:16px;margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prev{font-size:14px;color:var(--mute);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.tg{font-size:12px;padding:2px 8px;border-radius:999px;background:light-dark(#eaf1ec,#22332b);color:light-dark(#1c5a3f,#9fd5b5)}
+mark{background:#ffe66d;color:#15201b;border-radius:3px}
+.empty{text-align:center;padding:48px 20px;color:var(--mute)}
+.empty b{display:block;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:22px;color:var(--ink);margin-bottom:4px}
+.more{display:block;margin:0 12px 100px;width:calc(100% - 24px);height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.more[hidden]{display:none}
+.fab{position:fixed;right:max(16px,calc(50vw - 344px));bottom:calc(20px + env(safe-area-inset-bottom));height:56px;padding:0 22px;border-radius:999px;border:0;background:var(--team);color:#fff;font-weight:700;font-size:16px;box-shadow:0 6px 18px #0004;transition:background .35s;z-index:4}
+</style>
+<main class="wrap">
+  <p class="note" id="note" hidden></p>
+  <div class="bar"><button id="rf">새로고침 ↻</button></div>
+  <ul class="list" id="list" aria-live="polite"><li class="empty"><b>불러오는 중…</b>게시판을 여는 중이에요</li></ul>
+  <button class="more" id="more" hidden>더 보기</button>
+</main>
+<button class="fab" id="fab">✎ 글쓰기</button>
+
+<style>
+.dlg{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center;background:#0009}
+.dlg[hidden]{display:none}
+.sheet{background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sh{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.sh h2{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:24px;margin:0;flex:1;line-height:1.15}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:light-dark(#eef1ef,#22302a);font-size:20px}
+label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+label span{font-weight:400;color:var(--mute)}
+.in{width:100%;height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+textarea.in{height:140px;padding:10px 12px;resize:vertical}
+.at{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding-left:12px}
+.at .in{border:0;background:none}
+.teams{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.tp{height:44px;padding:0;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:14px}
+.tp[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.err{color:#d6283c;font-size:14px;min-height:20px;margin:10px 0 0}
+.go{width:100%;height:52px;border-radius:12px;border:0;background:var(--team);color:#fff;font-weight:700;font-size:16px;margin-top:8px}
+.go:disabled{opacity:.5}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;margin:12px 0}
+.xl{display:flex;align-items:center;justify-content:center;gap:6px;height:50px;border-radius:12px;background:#111;color:#fff;text-decoration:none;font-weight:700}
+.row2{display:flex;gap:8px;margin-top:10px}
+.row2 button{flex:1;height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:500}
+.fine{font-size:13px;color:var(--mute);margin:12px 0 0}
+</style>
+
+<div class="dlg" id="wd" hidden role="dialog" aria-modal="true" aria-labelledby="wt">
+  <form class="sheet" id="wf" novalidate>
+    <div class="sh"><h2 id="wt">트친소 글쓰기</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+    <label>게시판</label>
+    <div class="teams" id="tp"></div>
+        <label for="fT">제목 <span>(최대 40자)</span></label>
+    <input class="in" id="fT" maxlength="40" placeholder="예) AABB 합니다!">
+    <label for="fH">트위터(X) 아이디</label>
+    <div class="at">@<input class="in" id="fH" maxlength="15" placeholder="handle" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <label for="fB">자기소개 <span>(최대 500자)</span></label>
+    <textarea class="in" id="fB" maxlength="500" placeholder="자기소개를 입력해 주세요"></textarea>
+    <label for="fG">태그 <span>(쉼표로 구분, 최대 6개)</span></label>
+    <input class="in" id="fG" maxlength="80" placeholder="직관러, 무언팔OK">
+    <label for="fP">비밀번호 <span>(삭제·끌올용, 4자 이상)</span></label>
+    <input class="in" id="fP" type="password" maxlength="30" autocomplete="new-password">
+    <p class="fine">학교, 사는 곳, 실명 같은 개인정보는 적지 마세요.</p>
+    <p class="err" id="werr" role="alert"></p>
+    <button class="go" id="wgo">등록하기</button>
+  </form>
+</div>
+
+<div class="dlg" id="vd" hidden role="dialog" aria-modal="true" aria-labelledby="vt">
+  <div class="sheet">
+    <div class="sh"><h2 id="vt"></h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+    <div class="meta" id="vm"></div>
+    <div class="tags" id="vg"></div>
+    <p class="body" id="vb"></p>
+    <a class="xl" id="vx" href="#" target="_blank" rel="noopener noreferrer"></a>
+    <p class="fine" id="vexp"></p>
+    <div class="row2"><button id="vcp">아이디 복사</button><button id="vup">끌올</button></div>
+    <div class="row2"><button id="vrep">신고</button><button id="vdel">삭제</button></div>
+    <div id="pbx" hidden>
+      <label for="dP" id="pl">작성 시 입력한 비밀번호</label>
+      <input class="in" id="dP" type="password">
+      <p class="err" id="derr" role="alert"></p>
+      <button class="go" id="dgo">확인</button>
+    </div>
+    <div id="rbx" hidden>
+      <label>신고 사유</label>
+      <div class="two" id="rr">
+        <button type="button" class="tp" data-r="spam" style="--c:#d6283c" aria-pressed="false">스팸·광고</button>
+        <button type="button" class="tp" data-r="abuse" style="--c:#d6283c" aria-pressed="false">욕설·비방</button>
+        <button type="button" class="tp" data-r="minor" style="--c:#d6283c" aria-pressed="false">미성년 관련 부적절</button>
+        <button type="button" class="tp" data-r="fake" style="--c:#d6283c" aria-pressed="false">사칭</button>
+        <button type="button" class="tp" data-r="etc" style="--c:#d6283c" aria-pressed="false">기타</button>
+      </div>
+      <p class="err" id="rerr" role="alert"></p>
+      <button class="go" id="rgo" style="background:#d6283c">신고하기</button>
+      <p class="fine">신고가 3건 쌓이면 글이 자동으로 숨겨져요.</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+const TEAMS=[
+ {id:'lg',n:'LG',c:'#C30452'},{id:'hanwha',n:'한화',c:'#F37321'},{id:'kiwoom',n:'키움',c:'#820024'},
+ {id:'kia',n:'KIA',c:'#EA0029'},{id:'nc',n:'NC',c:'#315288'},{id:'doosan',n:'두산',c:'#1A1748'},
+ {id:'ssg',n:'SSG',c:'#CE0E2D'},{id:'kt',n:'KT',c:'#231F20'},{id:'lotte',n:'롯데',c:'#041E42'},{id:'samsung',n:'삼성',c:'#074CA1'},
+ {id:'xo',n:'크오',c:'#7A4FC9'},{id:'mlb',n:'믈브',c:'#00786B'}];
+const T=Object.fromEntries(TEAMS.map(t=>[t.id,t]));
+const PAGE=30,DAY=864e5,LIFE=30*DAY;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg=(x,f)=>(x&&x.message&&/[가-힣]/.test(x.message))?x.message:f;
+let rows=[],total=0,board='all',q='',cur=null,pick=null,pickR=null,pmode=null,busy=false,reqNo=0;
+let tok='';try{tok=localStorage.getItem('ypfs-tok')||'';if(!tok){tok=crypto.randomUUID();localStorage.setItem('ypfs-tok',tok)}}catch(e){tok=Math.random().toString(36).slice(2)}
+
+/* ---------- 데이터 연결: Supabase 또는 미리보기(메모리) ---------- */
+const C=window.YAPES_CONFIG||{};
+const live=/^https:\/\//.test(C.SUPABASE_URL||'')&&C.SUPABASE_ANON_KEY&&!/YOUR_/.test(C.SUPABASE_ANON_KEY)&&window.supabase;
+let api;
+if(live){
+  const sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:false}});
+  const COLS='id,team,title,nick,handle,body,tags,created_at,bumped_at';
+  const rpc=async(n,a)=>{const {data,error}=await sb.rpc(n,a);if(error)throw new Error(error.message);return data};
+  api={
+    async list(team,query,from){
+      let r=sb.from('posts').select(COLS,{count:'exact'}).order('bumped_at',{ascending:false}).range(from,from+PAGE-1);
+      if(team!=='all')r=r.eq('team',team);
+      if(query)r=r.ilike('search_text','%'+query.toLowerCase().replace(/[\\%_*]/g,m=>'\\'+m)+'%');
+      const {data,count,error}=await r;if(error)throw error;return {data,count:count??data.length};
+    },
+    create:(v,pw)=>rpc('create_post',{p_team:v.team,p_title:v.title,p_nick:v.nick,p_handle:v.handle,p_body:v.body,p_tags:v.tags,p_pw:pw}),
+    del:async(id,pw)=>(await rpc('delete_post',{p_id:id,p_pw:pw}))===true,
+    bump:(id,pw)=>rpc('bump_post',{p_id:id,p_pw:pw}),
+    report:(id,r)=>rpc('report_post',{p_id:id,p_reason:r,p_token:tok})
+  };
+}else{
+  const mem=[],reps={};let seq=1;
+  const find=id=>mem.find(p=>p.id===id);
+  api={
+    async list(team,query,from){
+      const k=(query||'').toLowerCase();
+      const f=mem.filter(p=>!p.hidden&&(team==='all'||p.team===team)&&(!k||p.st.includes(k))).sort((a,b)=>b.bumped_at.localeCompare(a.bumped_at));
+      return {data:f.slice(from,from+PAGE),count:f.length};
+    },
+    async create(v,pw){const n=new Date().toISOString();mem.unshift({...v,id:seq++,created_at:n,bumped_at:n,pw,st:[v.title,v.nick,v.handle,v.body,v.tags.join(' ')].join(' ').toLowerCase()})},
+    async del(id,pw){const i=mem.findIndex(p=>p.id===id&&p.pw===pw);if(i<0)return false;mem.splice(i,1);return true},
+    async bump(id,pw){const p=find(id);if(!p)throw new Error('글을 찾을 수 없어요.');if(p.pw!==pw)throw new Error('비밀번호가 맞지 않아요.');
+      const left=new Date(p.bumped_at).getTime()+DAY-Date.now();if(left>0)throw new Error(`끌올은 24시간에 한 번이에요. 약 ${Math.ceil(left/36e5)}시간 후에 다시 해 주세요.`);
+      p.bumped_at=new Date().toISOString()},
+    async report(id){const p=find(id);if(!p)throw new Error('글을 찾을 수 없어요.');reps[id]=(reps[id]||0)+1;if(reps[id]>=3)p.hidden=true;return reps[id]}
+  };
+}
+
+function ago(s){const ts=new Date(s).getTime(),d=(Date.now()-ts)/1000;if(d<60)return'방금';if(d<3600)return Math.floor(d/60)+'분 전';if(d<86400)return Math.floor(d/3600)+'시간 전';const t=new Date(ts);return (t.getMonth()+1)+'.'+t.getDate();}
+function hl(s){s=esc(s);if(!q)return s;const k=esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return s.replace(new RegExp(k,'gi'),m=>'<mark>'+m+'</mark>');}
+function showNote(m){const n=$('#note');n.textContent=m;n.hidden=!m}
+const bumped=p=>new Date(p.bumped_at)-new Date(p.created_at)>6e4;
+const press=(sel,attr,val)=>document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',b.dataset[attr]===val));
+
+$('#tabs').innerHTML=[{id:'all',n:'전체',c:'#fff'},...TEAMS].map(t=>`<button class="tab" role="tab" data-b="${t.id}" style="--c:${t.c}" aria-selected="false">${t.id==='all'?'':'<i></i>'}${t.n}</button>`).join('');
+$('#tp').innerHTML=TEAMS.map(t=>`<button type="button" class="tp" data-t="${t.id}" style="--c:${t.c}" aria-pressed="false">${t.n}</button>`).join('');
+
+async function load(more){
+  const my=++reqNo,from=more?rows.length:0;
+  $('#more').disabled=true;
+  try{
+    const {data,count}=await api.list(board,q,from);
+    if(my!==reqNo)return;
+    rows=more?rows.concat(data):data;total=count;render();
+  }catch(e){
+    if(my!==reqNo)return;
+    $('#list').innerHTML='<li class="empty"><b>불러오지 못했어요</b>잠시 후 새로고침해 주세요</li>';
+  }
+  $('#more').disabled=false;
+}
+function render(){
+  $('#cnt').textContent=total;
+  const L=$('#list');
+  if(!rows.length){
+    const f=!!q;
+    L.innerHTML=`<li class="empty"><b>${f?'조건에 맞는 글이 없어요':'아직 글이 없어요'}</b>${f?'검색어나 필터를 바꿔 보세요':'첫 트친소 글을 올려보세요!'}</li>`;
+    $('#more').hidden=true;return;
+  }
+  L.innerHTML=rows.map(p=>{const t=T[p.team]||{n:'?',c:'#888'};return `<li><button class="row" data-id="${esc(p.id)}">
+    <div class="meta"><span class="badge" style="--c:${t.c}">${t.n}</span><span>@${hl(p.handle)}</span><span>· ${ago(p.bumped_at)}</span>${bumped(p)?'<span class="up">↑끌올</span>':''}</div>
+    <div class="ttl">${hl(p.title)}</div><div class="prev">${hl(p.body)}</div>
+    ${(p.tags||[]).length?`<div class="tags">${p.tags.map(g=>`<span class="tg">#${hl(g)}</span>`).join('')}</div>`:''}
+  </button></li>`}).join('');
+  $('#more').hidden=rows.length>=total;
+}
+function setBoard(b,push){
+  board=T[b]?b:'all';
+  const t=T[board];
+  document.documentElement.style.setProperty('--team',t?t.c:'#0f3d2e');
+  $('#sub').textContent=t?t.n+' 게시판':'전체 게시판';
+  document.querySelectorAll('.tab').forEach(e=>{const on=e.dataset.b===board;e.setAttribute('aria-selected',on);if(on&&push)e.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})});
+  if(push&&location.hash.slice(1)!==board){try{history.replaceState(null,'',board==='all'?location.pathname+location.search:'#'+board)}catch(e){}}
+  load(false);
+}
+
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setBoard(b.dataset.b,true)});
+let qt;$('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{q=e.target.value.trim();$('#clr').hidden=!q;load(false)},300)});
+$('#sf').addEventListener('submit',e=>{e.preventDefault();$('#q').blur()});
+$('#clr').addEventListener('click',()=>{$('#q').value='';q='';$('#clr').hidden=true;load(false)});
+$('#more').addEventListener('click',()=>load(true));
+$('#rf').addEventListener('click',()=>load(false));
+window.addEventListener('hashchange',()=>setBoard(location.hash.slice(1)||'all',false));
+
+function open(d){d.hidden=false;d.firstElementChild.scrollTop=0;document.body.style.overflow='hidden'}
+function close(d){d.hidden=true;document.body.style.overflow=''}
+document.querySelectorAll('.dlg').forEach(d=>d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))close(d)}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.dlg:not([hidden])').forEach(close)});
+
+/* 글쓰기 */
+$('#tp').addEventListener('click',e=>{const b=e.target.closest('.tp');if(b){pick=b.dataset.t;press('#tp .tp','t',pick)}});
+$('#fab').addEventListener('click',()=>{
+  pick=T[board]?board:null;press('#tp .tp','t',pick);$('#werr').textContent='';
+  try{const d=JSON.parse(localStorage.getItem('ypfs-me')||'{}');if(d.handle&&!$('#fH').value)$('#fH').value=d.handle}catch(e){}
+  open($('#wd'));
+});
+$('#wf').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const h0=$('#fH').value.trim().replace(/^@/,'');
+  const v={team:pick,title:$('#fT').value.trim(),nick:h0,handle:h0,body:$('#fB').value.trim(),
+    tags:[...new Set($('#fG').value.split(/[,，#]/).map(s=>s.trim()).filter(Boolean))].slice(0,6).map(s=>s.slice(0,12))};
+  const pw=$('#fP').value,err=$('#werr');
+  if(!pick)return err.textContent='게시판을 선택해 주세요.';
+  if(!v.title)return err.textContent='제목을 입력해 주세요.';
+  if(!/^[A-Za-z0-9_]{1,15}$/.test(v.handle))return err.textContent='트위터 아이디는 영문, 숫자, _ 로 15자까지예요.';
+  if(!v.body)return err.textContent='자기소개를 입력해 주세요.';
+  if(pw.length<4)return err.textContent='비밀번호를 4자 이상 입력해 주세요.';
+  busy=true;$('#wgo').disabled=true;$('#wgo').textContent='등록 중…';err.textContent='';
+  try{
+    await api.create(v,pw);
+    try{localStorage.setItem('ypfs-me',JSON.stringify({handle:v.handle}))}catch(x){}
+    ['#fT','#fB','#fG','#fP'].forEach(s=>$(s).value='');
+    close($('#wd'));
+    if(board!=='all'&&board!==pick)setBoard(pick,true);else load(false);
+  }catch(x){err.textContent=msg(x,'등록하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+  busy=false;$('#wgo').disabled=false;$('#wgo').textContent='등록하기';
+});
+
+/* 글 보기 · 끌올 · 신고 · 삭제 */
+function panel(which){
+  $('#pbx').hidden=which!=='up'&&which!=='del';$('#rbx').hidden=which!=='rep';
+  $('#derr').textContent='';$('#rerr').textContent='';
+  if(which==='up'||which==='del'){
+    pmode=which;$('#pl').textContent=which==='up'?'끌올하려면 비밀번호를 입력해 주세요':'삭제하려면 비밀번호를 입력해 주세요';
+    $('#dgo').textContent=which==='up'?'끌올하기':'삭제하기';$('#dgo').style.background=which==='up'?'':'#d6283c';$('#dP').value='';$('#dP').focus();
+  }
+  if(which==='rep'){pickR=null;press('#rr .tp','r',null)}
+}
+$('#list').addEventListener('click',e=>{
+  const r=e.target.closest('.row');if(!r)return;
+  cur=rows.find(p=>String(p.id)===r.dataset.id);if(!cur)return;
+  const t=T[cur.team]||{n:'?',c:'#888'};
+  $('#vt').textContent=cur.title;
+  $('#vm').innerHTML=`<span class="badge" style="--c:${t.c}">${t.n}</span><span>@${esc(cur.handle)}</span><span>· ${ago(cur.created_at)} 작성</span>${bumped(cur)?`<span class="up">↑${ago(cur.bumped_at)} 끌올</span>`:''}`;
+  $('#vg').innerHTML=(cur.tags||[]).map(g=>`<span class="tg">#${esc(g)}</span>`).join('');
+  $('#vb').textContent=cur.body;
+  $('#vx').href='https://x.com/'+encodeURIComponent(cur.handle);
+  $('#vx').textContent='@'+cur.handle+' 프로필 열기 ↗';
+  const dl=Math.max(1,Math.ceil((new Date(cur.bumped_at).getTime()+LIFE-Date.now())/DAY));
+  $('#vexp').textContent=`이 글은 ${dl}일 후 자동으로 내려가요. 끌올하면 다시 30일이 시작돼요.`;
+  $('#vcp').textContent='아이디 복사';panel(null);
+  open($('#vd'));
+});
+$('#vcp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('@'+cur.handle);$('#vcp').textContent='복사됨 ✓'}catch(e){$('#vcp').textContent='@'+cur.handle}});
+$('#vup').addEventListener('click',()=>panel($('#pbx').hidden||pmode!=='up'?'up':null));
+$('#vdel').addEventListener('click',()=>panel($('#pbx').hidden||pmode!=='del'?'del':null));
+$('#vrep').addEventListener('click',()=>panel($('#rbx').hidden?'rep':null));
+$('#rr').addEventListener('click',e=>{const b=e.target.closest('.tp');if(b){pickR=b.dataset.r;press('#rr .tp','r',pickR)}});
+$('#dgo').addEventListener('click',async()=>{
+  if(!cur||busy)return;const pw=$('#dP').value;if(!pw)return $('#derr').textContent='비밀번호를 입력해 주세요.';
+  busy=true;$('#dgo').disabled=true;
+  try{
+    if(pmode==='up'){await api.bump(cur.id,pw);close($('#vd'));load(false)}
+    else if(await api.del(cur.id,pw)){close($('#vd'));load(false)}
+    else $('#derr').textContent='비밀번호가 맞지 않아요.';
+  }catch(e){$('#derr').textContent=msg(e,'처리하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+  busy=false;$('#dgo').disabled=false;
+});
+$('#rgo').addEventListener('click',async()=>{
+  if(!cur||busy)return;if(!pickR)return $('#rerr').textContent='신고 사유를 선택해 주세요.';
+  busy=true;$('#rgo').disabled=true;
+  try{const n=await api.report(cur.id,pickR);$('#rbx').hidden=true;$('#vexp').textContent=n>=3?'신고가 쌓여 이 글은 숨겨졌어요. 감사합니다.':'신고가 접수됐어요. 감사합니다.';if(n>=3)load(false)}
+  catch(e){$('#rerr').textContent=msg(e,'신고하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+  busy=false;$('#rgo').disabled=false;
+});
+
+if(!live)showNote('미리보기 모드예요. Supabase를 연결하기 전이라 글은 새로고침하면 사라져요.');
+setBoard(location.hash.slice(1)||'all',false);
+}
+</script>
+</body>
+</html>
